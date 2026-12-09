@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FermentIA — Laboratorio de Métodos Numéricos y Cinética de Fermentación</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            lab: {
+              bg: '#060b09',
+              card: '#0c1512',
+              panel: '#101d18',
+              border: '#1c3329',
+              emerald: '#10b981',
+              neon: '#34d399',
+              cyan: '#22d3ee',
+              amber: '#f59e0b',
+              rose: '#fb7185',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  
+</head>
+<body class="cyber-grid min-h-screen flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Header & Navigation -->
+  <header class="sticky top-0 z-40 border-b border-lab-border bg-[#060b09]/95 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-emerald-400 neon-glow">
+          <i data-lucide="flask-conical" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">FermentIA</h1>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Lab Numérico</span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Cinética de fermentación con RK4, Euler, Newton, Bisección, Secante e ISA</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0" aria-label="Navegación principal">
+        <button data-tab="simulator" class="nav-btn tab-active flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium border border-transparent transition whitespace-nowrap">
+          <i data-lucide="activity" class="w-4 h-4"></i>
+          <span>Simulador</span>
+        </button>
+        <button data-tab="methods" class="nav-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-white/5 border border-transparent transition whitespace-nowrap">
+          <i data-lucide="sigma" class="w-4 h-4"></i>
+          <span>Métodos Numéricos</span>
+        </button>
+        <button data-tab="map" class="nav-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-white/5 border border-transparent transition whitespace-nowrap">
+          <i data-lucide="map-pin" class="w-4 h-4"></i>
+          <span>Mapa &amp; Clima</span>
+        </button>
+        <button data-tab="catalog" class="nav-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-white/5 border border-transparent transition whitespace-nowrap">
+          <i data-lucide="book-open" class="w-4 h-4"></i>
+          <span>Cepas &amp; Recetas</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Active Context Strip -->
+  <div class="border-b border-lab-border/70 bg-lab-card/60">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-3 text-slate-300">
+        <span class="flex items-center gap-1.5">
+          <i data-lucide="microscope" class="w-3.5 h-3.5 text-emerald-400"></i>
+          Cepa: <strong id="ctx-yeast" class="text-white font-medium">—</strong>
+        </span>
+        <span class="text-slate-600">|</span>
+        <span class="flex items-center gap-1.5">
+          <i data-lucide="mountain" class="w-3.5 h-3.5 text-cyan-400"></i>
+          Ubicación: <strong id="ctx-location" class="text-white font-medium">La Paz (3640 m)</strong>
+        </span>
+        <span class="text-slate-600">|</span>
+        <span class="flex items-center gap-1.5 font-mono text-emerald-300">
+          P<sub>ISA</sub> = <span id="ctx-pressure">64.6 kPa</span>
+        </span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="font-mono text-[11px] text-slate-400">Paso RK4: <strong id="ctx-dt" class="text-cyan-300">0.20 h</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- TAB 1: SIMULADOR -->
+    <section id="tab-simulator" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Controls Panel -->
+        <aside class="lg:col-span-4 space-y-4">
+          <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-semibold uppercase tracking-wider text-emerald-300 flex items-center gap-2">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                Parámetros del Proceso
+              </h2>
+              <button id="btn-reset" class="text-xs text-slate-400 hover:text-emerald-300 transition flex items-center gap-1">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Restablecer
+              </button>
+            </div>
+
+            <!-- Recipe & Yeast Selector -->
+            <div class="space-y-3">
+              <div>
+                <label for="select-recipe" class="block text-xs font-medium text-slate-300 mb-1">Receta rápida</label>
+                <select id="select-recipe" class="w-full rounded-xl bg-lab-panel border border-lab-border px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-400"></select>
+              </div>
+              <div>
+                <label for="select-yeast" class="block text-xs font-medium text-slate-300 mb-1">Cepa de levadura</label>
+                <select id="select-yeast" class="w-full rounded-xl bg-lab-panel border border-lab-border px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-400"></select>
+              </div>
+            </div>
+
+            <!-- Sliders -->
+            <div class="space-y-3.5 pt-2 border-t border-lab-border/70">
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">Temperatura ambiente</span>
+                  <span id="val-temp" class="font-mono text-emerald-300 font-semibold">18.0 °C</span>
+                </div>
+                <input id="input-temp" type="range" min="2" max="38" step="0.5" value="18" class="w-full" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">Altitud (ISA)</span>
+                  <span id="val-alt" class="font-mono text-cyan-300 font-semibold">3640 m</span>
+                </div>
+                <input id="input-alt" type="range" min="0" max="5000" step="20" value="3640" class="w-full" />
+              </div>
+
+              <div id="beverage-params" class="space-y-3.5">
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-300">Gravedad inicial (OG)</span>
+                    <span id="val-og" class="font-mono text-emerald-300 font-semibold">1.055</span>
+                  </div>
+                  <input id="input-og" type="range" min="1.020" max="1.120" step="0.001" value="1.055" class="w-full" />
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-300">Atenuación objetivo</span>
+                    <span id="val-att" class="font-mono text-emerald-300 font-semibold">78 %</span>
+                  </div>
+                  <input id="input-att" type="range" min="50" max="95" step="1" value="78" class="w-full" />
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <div class="flex justify-between text-xs mb-1">
+                      <span class="text-slate-300">Inóculo</span>
+                      <span id="val-pitch" class="font-mono text-emerald-300">1.0×</span>
+                    </div>
+                    <input id="input-pitch" type="range" min="0.4" max="2.0" step="0.1" value="1.0" class="w-full" />
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-xs mb-1">
+                      <span class="text-slate-300">Nutrientes</span>
+                      <span id="val-nutr" class="font-mono text-emerald-300">1.0×</span>
+                    </div>
+                    <input id="input-nutr" type="range" min="0.5" max="1.5" step="0.1" value="1.0" class="w-full" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Numerical Step Control -->
+              <div class="pt-2 border-t border-lab-border/70">
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-cyan-300 font-medium">Paso numérico Δt (RK4 vs Euler)</span>
+                  <span id="val-dt" class="font-mono text-cyan-300 font-semibold">0.20 h</span>
+                </div>
+                <input id="input-dt" type="range" min="0.1" max="4.0" step="0.1" value="0.2" class="w-full" />
+                <p class="text-[11px] text-slate-400 mt-1">Aumenta Δt para observar cómo Euler pierde precisión mientras RK4 se mantiene estable.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Environment Diagnostics -->
+          <div class="glass-card rounded-2xl p-4 space-y-2.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+              <i data-lucide="gauge" class="w-4 h-4 text-emerald-400"></i>
+              Factores Fisicoquímicos Activos
+            </h3>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-lab-panel rounded-xl p-2.5 border border-lab-border/70">
+                <span class="text-slate-400 block">T<sub>mosto</sub> (exotérmica)</span>
+                <span id="diag-tmust" class="font-mono text-white font-semibold">—</span>
+              </div>
+              <div class="bg-lab-panel rounded-xl p-2.5 border border-lab-border/70">
+                <span class="text-slate-400 block">Factor Arrhenius</span>
+                <span id="diag-arrh" class="font-mono text-emerald-300 font-semibold">—</span>
+              </div>
+              <div class="bg-lab-panel rounded-xl p-2.5 border border-lab-border/70">
+                <span class="text-slate-400 block">Presión ISA</span>
+                <span id="diag-press" class="font-mono text-cyan-300 font-semibold">—</span>
+              </div>
+              <div class="bg-lab-panel rounded-xl p-2.5 border border-lab-border/70">
+                <span class="text-slate-400 block">Inhibición barométrica</span>
+                <span id="diag-baro" class="font-mono text-amber-300 font-semibold">—</span>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Results & Charts -->
+        <div class="lg:col-span-8 space-y-5">
+
+          <!-- KPI Cards -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="glass-card rounded-2xl p-3.5">
+              <span class="text-[11px] uppercase tracking-wide text-slate-400">Latencia (Lag)</span>
+              <div id="kpi-lag" class="text-xl font-bold font-mono text-cyan-300 mt-1">—</div>
+              <span class="text-[11px] text-slate-400">Adaptación celular</span>
+            </div>
+            <div class="glass-card rounded-2xl p-3.5">
+              <span class="text-[11px] uppercase tracking-wide text-slate-400">Fermentación Activa</span>
+              <div id="kpi-active" class="text-xl font-bold font-mono text-emerald-300 mt-1">—</div>
+              <span class="text-[11px] text-slate-400">Consumo exponencial</span>
+            </div>
+            <div class="glass-card rounded-2xl p-3.5 neon-glow">
+              <span class="text-[11px] uppercase tracking-wide text-emerald-300">Tiempo Total (Raíz t*)</span>
+              <div id="kpi-total" class="text-xl font-bold font-mono text-white mt-1">—</div>
+              <span id="kpi-method-note" class="text-[11px] text-emerald-400">RK4 + Newton-Raphson</span>
+            </div>
+            <div class="glass-card rounded-2xl p-3.5">
+              <span class="text-[11px] uppercase tracking-wide text-slate-400">FG / Alcohol Est.</span>
+              <div id="kpi-fg-abv" class="text-xl font-bold font-mono text-amber-300 mt-1">—</div>
+              <span id="kpi-conf" class="text-[11px] text-slate-400">Confianza: —</span>
+            </div>
+          </div>
+
+          <!-- Bread Timeline Card (Visible only for bakery/sourdough) -->
+          <div id="bread-panel" class="hidden glass-card rounded-2xl p-4 sm:p-5 border-amber-500/30">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-semibold text-amber-300 flex items-center gap-2">
+                <i data-lucide="wheat" class="w-4 h-4"></i>
+                Cronograma de Panadería y Masa Madre (Modelo Q₁₀ + Presión)
+              </h3>
+              <span class="text-xs font-mono text-slate-400">Regla térmica Q₁₀ ≈ 2.0</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="bg-lab-panel rounded-xl p-3 border border-lab-border">
+                <span class="text-xs text-slate-400">1. Activación / Prefermento</span>
+                <div id="bread-act" class="text-lg font-mono font-bold text-white mt-1">—</div>
+              </div>
+              <div class="bg-lab-panel rounded-xl p-3 border border-lab-border">
+                <span class="text-xs text-slate-400">2. Fermentación en bloque</span>
+                <div id="bread-bulk" class="text-lg font-mono font-bold text-emerald-300 mt-1">—</div>
+              </div>
+              <div class="bg-lab-panel rounded-xl p-3 border border-lab-border">
+                <span class="text-xs text-slate-400">3. Segunda fermentación</span>
+                <div id="bread-proof" class="text-lg font-mono font-bold text-cyan-300 mt-1">—</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Main ODE Chart: RK4 vs Euler + Biomass/Activity -->
+          <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-semibold text-white">Cinética de Fermentación: Densidad S(t) (RK4 vs. Euler)</h3>
+                <p class="text-xs text-slate-400">Integración numérica del sistema de EDOs acopladas y ubicación de la raíz objetivo t*</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="toggle-euler" class="text-xs px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition">
+                  Ocultar Euler
+                </button>
+              </div>
+            </div>
+            <div class="relative h-72 w-full">
+              <canvas id="chart-kinetics"></canvas>
+            </div>
+          </div>
+
+          <!-- Secondary Charts: Biomass & Sensitivity -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="glass-card rounded-2xl p-4 space-y-2">
+              <h3 class="text-sm font-semibold text-white">Biomasa X(t) y Actividad A(t)</h3>
+              <p class="text-xs text-slate-400">Crecimiento logístico de Monod y fase de latencia</p>
+              <div class="relative h-56 w-full">
+                <canvas id="chart-biomass"></canvas>
+              </div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-4 space-y-2">
+              <h3 class="text-sm font-semibold text-white">Sensibilidad: Temperatura vs. Altitud</h3>
+              <p class="text-xs text-slate-400">Tiempo total estimado al variar T (±6 °C) y Altitud</p>
+              <div class="relative h-56 w-full">
+                <canvas id="chart-sensitivity"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Automated Conclusions & Warnings -->
+          <div class="glass-card rounded-2xl p-4 sm:p-5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-300 mb-2 flex items-center gap-2">
+              <i data-lucide="terminal" class="w-4 h-4"></i>
+              Diagnóstico del Solucionador
+            </h3>
+            <ul id="solver-notes" class="space-y-1.5 text-xs sm:text-sm text-slate-300"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MÉTODOS NUMÉRICOS -->
+    <section id="tab-methods" class="tab-panel hidden space-y-6">
+      <div class="glass-card rounded-2xl p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="sigma" class="w-5 h-5 text-emerald-400"></i>
+              Laboratorio Interactivo de Métodos Numéricos
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-400">Inspección en tiempo real del pipeline matemático conectado a los parámetros actuales del simulador.</p>
+          </div>
+          <span class="font-mono text-xs px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+            Objetivo: S(t*) = <span id="meth-target-sg">—</span>
+          </span>
+        </div>
+
+        <!-- Math Formulas Banner -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
+          <div class="bg-lab-panel rounded-xl p-3.5 border border-lab-border">
+            <div class="text-xs font-semibold text-emerald-300 mb-1">1. Sistema EDO (Monod + Logística)</div>
+            <div id="formula-ode" class="text-xs text-slate-200 overflow-x-auto py-1"></div>
+          </div>
+          <div class="bg-lab-panel rounded-xl p-3.5 border border-lab-border">
+            <div class="text-xs font-semibold text-cyan-300 mb-1">2. Runge-Kutta 4.º Orden (RK4)</div>
+            <div id="formula-rk4" class="text-xs text-slate-200 overflow-x-auto py-1"></div>
+          </div>
+          <div class="bg-lab-panel rounded-xl p-3.5 border border-lab-border">
+            <div class="text-xs font-semibold text-amber-300 mb-1">3. Atmósfera ISA &amp; Newton-Raphson</div>
+            <div id="formula-nr" class="text-xs text-slate-200 overflow-x-auto py-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Root Finding Convergence & Comparison -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 glass-card rounded-2xl p-5 space-y-4">
+          <h3 class="text-sm font-semibold text-white">Comparativa de Búsqueda de Raíces</h3>
+          <p class="text-xs text-slate-400">Cálculo de t* donde el polinomio interpolador de Newton P<sub>n</sub>(t) cruza la densidad objetivo.</p>
+
+          <div class="space-y-2.5" id="root-summary-cards"></div>
+
+          <div class="pt-2 border-t border-lab-border">
+            <h4 class="text-xs font-semibold text-slate-300 mb-2">Interpolación de Newton (Diferencias Divididas)</h4>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs font-mono text-left">
+                <thead>
+                  <tr class="text-slate-400 border-b border-lab-border">
+                    <th class="py-1.5 pr-2">tᵢ (h)</th>
+                    <th class="py-1.5 pr-2">S(tᵢ)</th>
+                    <th class="py-1.5 pr-2">f[tᵢ, tᵢ₊₁]</th>
+                    <th class="py-1.5">f[tᵢ..tᵢ₊₂]</th>
+                  </tr>
+                </thead>
+                <tbody id="newton-interp-table" class="divide-y divide-lab-border/50 text-slate-200"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 glass-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold text-white">Curva de Convergencia |f(tₖ)| (Escala Logarítmica)</h3>
+              <p class="text-xs text-slate-400">Velocidad de convergencia: lineal (Bisección), superlineal (Secante) y cuadrática (Newton-Raphson)</p>
+            </div>
+          </div>
+          <div class="relative h-64 w-full">
+            <canvas id="chart-convergence"></canvas>
+          </div>
+
+          <!-- Iteration Table Selector -->
+          <div class="pt-2 border-t border-lab-border space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-300">Tabla de Iteraciones Paso a Paso</span>
+              <div class="flex gap-1.5">
+                <button data-root-method="newton" class="root-tab-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Newton-Raphson</button>
+                <button data-root-method="secant" class="root-tab-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-lab-panel text-slate-300 border border-lab-border">Secante</button>
+                <button data-root-method="bisection" class="root-tab-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-lab-panel text-slate-300 border border-lab-border">Bisección</button>
+              </div>
+            </div>
+            <div class="max-h-56 overflow-y-auto overflow-x-auto rounded-xl border border-lab-border bg-lab-panel/60">
+              <table class="w-full text-xs font-mono text-left">
+                <thead class="sticky top-0 bg-lab-panel text-slate-400 border-b border-lab-border">
+                  <tr>
+                    <th class="py-2 px-3">k</th>
+                    <th class="py-2 px-3">Estimación tₖ (h)</th>
+                    <th class="py-2 px-3">f(tₖ)</th>
+                    <th class="py-2 px-3">Error |Δt|</th>
+                  </tr>
+                </thead>
+                <tbody id="root-iter-table" class="divide-y divide-lab-border/40 text-slate-200"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive ISA Inverse Solver -->
+      <div class="glass-card rounded-2xl p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+        <div class="md:col-span-5 space-y-3">
+          <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+            <i data-lucide="gauge" class="w-4 h-4 text-cyan-400"></i>
+            Solucionador Inverso ISA (Presión → Altitud)
+          </h3>
+          <p class="text-xs text-slate-400">Ingresa una presión barométrica medida (kPa) para calcular la altitud equivalente con Newton-Raphson.</p>
+          <div class="flex items-center gap-2">
+            <input id="input-isa-pressure" type="number" min="45" max="105" step="0.5" value="64.6" class="w-32 rounded-xl bg-lab-panel border border-lab-border px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-cyan-400" />
+            <span class="text-xs text-slate-400 font-mono">kPa</span>
+            <button id="btn-solve-isa" class="px-3 py-2 rounded-xl bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-xs font-semibold hover:bg-cyan-500/30 transition">
+              Resolver h(P)
+            </button>
+          </div>
+          <div class="text-xs font-mono text-emerald-300">
+            Altitud calculada: <strong id="isa-inv-result">—</strong>
+          </div>
+        </div>
+        <div class="md:col-span-7 overflow-x-auto rounded-xl border border-lab-border bg-lab-panel/60">
+          <table class="w-full text-xs font-mono text-left">
+            <thead class="text-slate-400 border-b border-lab-border">
+              <tr>
+                <th class="py-2 px-3">Iter k</th>
+                <th class="py-2 px-3">hₖ (m)</th>
+                <th class="py-2 px-3">P(hₖ) (kPa)</th>
+                <th class="py-2 px-3">|P(hₖ) − P₀|</th>
+              </tr>
+            </thead>
+            <tbody id="isa-iter-table" class="divide-y divide-lab-border/40 text-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MAPA & CLIMA -->
+    <section id="tab-map" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-4 space-y-4">
+          <div class="glass-card rounded-2xl p-5 space-y-4">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-emerald-300 flex items-center gap-2">
+              <i data-lucide="globe" class="w-4 h-4"></i>
+              Ubicación y Clima Real
+            </h2>
+            <p class="text-xs text-slate-400">Busca una ciudad o haz clic en el mapa para obtener altitud y temperatura mediante Open-Meteo, o elige un punto de referencia.</p>
+
+            <form id="city-search-form" class="flex gap-2">
+              <input id="city-search-input" type="text" placeholder="Ej. La Paz, Cusco, Madrid..." class="flex-1 rounded-xl bg-lab-panel border border-lab-border px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-400" />
+              <button type="submit" class="px-3 py-2 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-semibold hover:bg-emerald-500/30 transition">
+                Buscar
+              </button>
+            </form>
+
+            <div class="space-y-1.5">
+              <span class="text-xs font-medium text-slate-400">Ciudades preajustadas</span>
+              <div class="grid grid-cols-2 gap-2" id="preset-cities"></div>
+            </div>
+
+            <div class="rounded-xl bg-lab-panel border border-lab-border p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span id="map-loc-name" class="text-sm font-semibold text-white">La Paz, Bolivia</span>
+                <span id="map-loc-status" class="text-[11px] font-mono text-emerald-400">Listo</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-xs font-mono">
+                <div>
+                  <span class="text-slate-400 block text-[10px]">Altitud</span>
+                  <span id="map-loc-alt" class="text-cyan-300 font-semibold">3640 m</span>
+                </div>
+                <div>
+                  <span class="text-slate-400 block text-[10px]">Temp.</span>
+                  <span id="map-loc-temp" class="text-emerald-300 font-semibold">14.0 °C</span>
+                </div>
+                <div>
+                  <span class="text-slate-400 block text-[10px]">P<sub>ISA</sub></span>
+                  <span id="map-loc-press" class="text-amber-300 font-semibold">64.6 kPa</span>
+                </div>
+              </div>
+              <button id="btn-apply-location" class="w-full mt-2 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400 transition">
+                Aplicar al Simulador
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-8 glass-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span>Haz clic en cualquier punto del mapa topográfico para consultar altitud y temperatura</span>
+            <span id="map-coords" class="font-mono text-cyan-300">-16.5000, -68.1500</span>
+          </div>
+          <div id="leaflet-map" class="w-full rounded-xl border border-lab-border overflow-hidden" style="height: 400px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CEPAS & RECETAS -->
+    <section id="tab-catalog" class="tab-panel hidden space-y-6">
+      <div class="glass-card rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-white">Catálogo Cinético de Levaduras</h2>
+            <p class="text-xs text-slate-400">Parámetros biológicos y térmicos usados en el sistema de EDOs</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5" id="yeast-filters"></div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="yeast-cards"></div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5 space-y-4">
+        <div>
+          <h2 class="text-base font-bold text-white">Recetario Base</h2>
+          <p class="text-xs text-slate-400">Carga una receta directamente en el Laboratorio para simularla</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="recipe-cards"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
